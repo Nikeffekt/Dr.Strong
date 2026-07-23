@@ -108,14 +108,15 @@ window.Navigation = (function () {
           window.QuizScreen.zeige();
         }
         break;
-      case 'stack':
-        if (window.StackScreen && window.StackScreen.zeige) {
-          window.StackScreen.zeige();
-        }
-        break;
     }
 
     console.log('Screen gewechselt:', neuerScreen);
+
+    // ── Custom-Event feuern, damit andere Module reagieren koennen ──
+    // (z.B. DrStrong wechselt seine Animation je nach Screen)
+    document.dispatchEvent(new CustomEvent('v3:screenWechsel', {
+      detail: { screen: neuerScreen }
+    }));
   }
 
 

@@ -2,7 +2,7 @@
    main.js – Stronger Hauptdatei
 
    Aufgaben:
-   - Daten laden (Wirkstoffe + Produkte + Meta)
+   - Daten laden (Wirkstoffe + Produkte)
    - UI-Module initialisieren
 
    Reihenfolge:
@@ -29,8 +29,10 @@
 
 
     /* ─── 1.5 Gespeicherten Stack aus localStorage laden ─── */
-    /* Wenn der User die App schon mal benutzt hat: AW und */
-    /* aktuellerStack wiederherstellen, ohne Engine neu zu rechnen. */
+    /* DEAKTIVIERT (Entwicklung): App startet mit leerem AW und */
+    /* aktuellerStack=null, damit jedes Mal ein frisches Quiz laeuft. */
+    /* Zum Reaktivieren: einfach den Block wieder einkommentieren.  */
+    /*
     if (window.StackPersistenz && window.StackPersistenz.laden) {
       var gespeichert = window.StackPersistenz.laden();
       if (gespeichert) {
@@ -45,6 +47,7 @@
                     gespeichert.gespeichert_am + ')');
       }
     }
+    */
 
 
     /* ─── 2. Daten im Hintergrund laden ─── */
@@ -56,11 +59,6 @@
 
     if (window.ProdukteLoader && window.ProdukteLoader.laden) {
       ladeAufgaben.push(window.ProdukteLoader.laden());
-    }
-
-    // ── Wirkstoff-Metadaten (Emoji, Tagline, Einnahme) ──
-    if (window.WirkstoffeMetaLoader && window.WirkstoffeMetaLoader.laden) {
-      ladeAufgaben.push(window.WirkstoffeMetaLoader.laden());
     }
 
     Promise.all(ladeAufgaben).then(function () {

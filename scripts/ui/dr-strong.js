@@ -2,63 +2,49 @@
    ui/dr-strong.js – Stop-Motion-Animation fuer Dr. Strong
 
    Frame-per-Frame-Animation des Charakters mit event-getriebener
-   Sequenz-Steuerung. Wechsel zwischen Sequenzen via API-Aufruf.
+   Sequenz-Steuerung. Wechsel zwischen Sequenzen via API-Aufruf
+   ODER automatisch beim Screen-Wechsel (siehe SCREEN_SEQUENZEN).
 
 
    ═══════════════════════════════════════════════════════════════════
-   FRAME-DATEIEN – Wo liegen die Bilder?
+   FRAME-DATEIEN
    ═══════════════════════════════════════════════════════════════════
 
    Standard-Konvention:
-     assets/images/drstrong/{sequenz-name}/01.png
-     assets/images/drstrong/{sequenz-name}/02.png
-     ...
+     assets/images/drstrong/{sequenz-name}/01.png, 02.png ...
 
-   Beispiel fuer "idle" mit 8 Frames:
-     assets/images/drstrong/idle/01.png
-     ...
-     assets/images/drstrong/idle/08.png
-
-   WICHTIG:
-   - Dateinamen IMMER 2-stellig nullgepadded: "01.png", "02.png", "10.png"
-   - PNG mit transparentem Hintergrund (Alpha-Kanal!)
-   - Alle Frames einer Sequenz sollten gleiche Bildgroesse haben
+   Mit erweiterter Konvention (siehe filePrefix / padding / startFrame):
+     assets/images/drstrong/quiz/frame_009.png, frame_010.png ...
 
 
    ═══════════════════════════════════════════════════════════════════
-   SEQUENZEN ANPASSEN – siehe SEQUENZEN-Block weiter unten
+   SEQUENZ-FELDER
    ═══════════════════════════════════════════════════════════════════
 
-   Felder pro Sequenz:
-     frames        Anzahl Frame-Dateien (z.B. 8 -> Frames 01.png bis 08.png)
+     frames        Anzahl Frame-Dateien
+     fps           Geschwindigkeit als Default (nur wenn kein delays da)
+     delays        Optional: Array mit ms pro Frame (Laenge = frames)
+     loop          true = wiederholt sich endlos
+     danach        Optional: naechste Sequenz nach One-Shot-Ende
 
-     fps           Geschwindigkeit als Default (6 = ruckelig, 12 = fluessig)
-                   Wird nur verwendet wenn KEIN delays-Array da ist.
+     filePrefix    Optional: Prefix vor der Nummer (default: '')
+                   z.B. 'frame_' -> "frame_09.png"
+     padding       Optional: Ziffern-Anzahl (default: 2)
+                   z.B. 3 -> "009.png"
+     startFrame    Optional: erste Frame-Nummer (default: 1)
+                   z.B. 9 -> beginnt bei 09.png (frames zaehlt weiter)
 
-     delays        Optional: Array mit Millisekunden pro Frame.
-                   Erlaubt feine Stop-Motion-Kontrolle (Halte-Frames, Pausen).
-                   Laenge MUSS gleich "frames" sein, sonst Warnung + Fallback.
-                   Beispiel: [200, 150, 150, 600, 150, 150, 150, 500]
-                             ^Frame 1                                ^Frame 8
-
-     loop          true = Sequenz wiederholt sich endlos
-                   false = laeuft einmal durch, dann stop oder "danach"
-
-     danach        Optional: Name der naechsten Sequenz (nach Loop-Ende)
-
-     pfadOverride  Optional: ueberschreibt die Standard-Pfad-Konvention
-                   (z.B. fuer Mock-Bilder solange noch keine Frames da sind)
+     pfadOverride  Optional: statischer Bildpfad (fuer Mock)
 
 
    ═══════════════════════════════════════════════════════════════════
    PUBLIC API
    ═══════════════════════════════════════════════════════════════════
 
-   DrStrong.spiele('idle')                    – startet eine Sequenz
+   DrStrong.spiele('idle')
    DrStrong.spiele('quiz_success', { amEnde: function() {} })
-                                              – mit Callback bei Sequenz-Ende
-   DrStrong.stoppe()                          – stoppt aktuelle Animation
-   DrStrong.aktuelleSequenz()                 – liefert Namen oder null
+   DrStrong.stoppe()
+   DrStrong.aktuelleSequenz()
 ══════════════════════════════════════════════════════════════════ */
 
 window.DrStrong = (function () {
@@ -71,52 +57,87 @@ window.DrStrong = (function () {
   var SEQUENZEN = {
 
     'idle': {
-      frames: 4,
-      fps: 4,
+      frames: 1,
+      fps: 6,
       loop: true,
-      // MOCK: nutzt das aktuelle statische Bild bis echte Idle-Frames da sind.
-      // Sobald du Frames in assets/images/drstrong/idle/ ablegst:
-      //   1. frames auf die echte Anzahl setzen (z.B. 8)
+      // TEST: nutzt frame_009.png (identisch zum ersten Quiz-Frame),
+      // damit die Position zwischen Idle und Quiz gepruefbar ist.
+      // Spaeter mit echten Idle-Frames ersetzen:
+      //   1. frames auf die echte Anzahl setzen
       //   2. pfadOverride-Zeile loeschen
-      //   3. OPTIONAL: delays-Array fuer per-Frame-Timing ergaenzen
-      //
-      // Beispiel mit realistischer Atem-Animation:
-      //
-      //   frames: 8,
-      //   fps: 6,
-      //   delays: [200, 150, 150, 600, 150, 150, 150, 500],
-      //   loop: true
-      //
-      pfadOverride: 'assets/images/dr-strong.png'
+      //   3. OPTIONAL delays-Array ergaenzen
+      pfadOverride: 'assets/images/drstrong/quiz/frame_009.png'
+    },
+
+    'quiz_intro': {
+      // Intro: Frame 009 bis 086 (78 Frames), laeuft einmal durch
+      // Danach automatisch in quiz_loop wechseln
+      frames: 78,
+      fps: 24,
+      loop: false,
+      danach: 'quiz_loop',
+      ordner: 'quiz',            // teilen sich den quiz/-Ordner mit quiz_loop
+      filePrefix: 'frame_',
+      padding: 3,
+      startFrame: 9
+    },
+
+    'quiz_loop': {
+      // Loop: Frame 076 bis 086 (11 Frames), wiederholt sich endlos
+      frames: 11,
+      fps: 24,
+      loop: true,
+      ordner: 'quiz',            // gleicher Ordner wie quiz_intro
+      filePrefix: 'frame_',
+      padding: 3,
+      startFrame: 76
     }
 
-    // Weitere Sequenzen kommen hier rein, sobald wir sie brauchen.
-    // Beispiel mit feinem Stop-Motion-Timing:
+    // Weitere Sequenzen als Vorlage:
     //
     // 'point': {
-    //   frames: 6,
-    //   fps: 10,
-    //   delays: [100, 80, 80, 300, 200, 150],   // Halt am "voll ausgestreckten" Frame
-    //   loop: false,
-    //   danach: 'idle'
+    //   frames: 6, fps: 10, loop: false, danach: 'idle',
+    //   delays: [100, 80, 80, 300, 200, 150]
+    // },
+    //
+    // 'quiz_success': {
+    //   frames: 12, fps: 8, loop: false, danach: 'idle'
     // }
 
   };
 
 
   /* ════════════════════════════════════════════════════════════════
+     SCREEN → SEQUENZ MAPPING
+     ──────────────────────────────────────────────────────────────
+     Beim Screen-Wechsel wechselt Dr Strong automatisch die Sequenz.
+     Fehlt ein Screen hier -> Fallback auf 'idle'.
+  ══════════════════════════════════════════════════════════════════ */
+  var SCREEN_SEQUENZEN = {
+    'quiz': 'quiz_intro'   // Screen "quiz" startet mit Intro,
+                           // das automatisch in quiz_loop wechselt (siehe danach)
+    // 'stack':  'stack',
+    // 'wissen': 'wissen'
+  };
+
+
+  /* ════════════════════════════════════════════════════════════════
      STATE (privat)
   ══════════════════════════════════════════════════════════════════ */
-  var $img             = null;
-  var aktuelleSeq      = null;
-  var aktuellerFrame   = 0;
-  var timerId          = null;
-  var endeCallback     = null;
-  var preloadedSeq     = {};
+  var $img            = null;
+  var aktuelleSeq     = null;
+  var aktuellerFrame  = 0;   /* 1-basiert */
+  var timerId         = null;
+  var endeCallback    = null;
+  var preloadedSeq    = {};
 
 
   /* ════════════════════════════════════════════════════════════════
      HELPER – Frame-Pfad bestimmen
+     ──────────────────────────────────────────────────────────────
+     Erlaubt Custom-Prefix, Custom-Padding, Custom-Start-Nummer.
+     Ordner-Name kommt entweder aus seq.ordner (falls gesetzt)
+     oder faellt auf den Sequenz-Namen zurueck.
   ══════════════════════════════════════════════════════════════════ */
   function framePfad(seqName, frameNr) {
     var seq = SEQUENZEN[seqName];
@@ -124,18 +145,24 @@ window.DrStrong = (function () {
 
     if (seq.pfadOverride) return seq.pfadOverride;
 
-    var nr = (frameNr < 10 ? '0' : '') + frameNr;
-    return 'assets/images/drstrong/' + seqName + '/' + nr + '.png';
+    var ordner  = seq.ordner || seqName;   // z.B. beide quiz-Sequenzen -> Ordner "quiz"
+    var prefix  = seq.filePrefix || '';
+    var padding = seq.padding    || 2;
+    var offset  = (seq.startFrame || 1) - 1;
+
+    // Tatsaechliche Datei-Nummer = interner Frame + Offset
+    var dateiNr = frameNr + offset;
+
+    // Padding via String
+    var nr = String(dateiNr);
+    while (nr.length < padding) nr = '0' + nr;
+
+    return 'assets/images/drstrong/' + ordner + '/' + prefix + nr + '.png';
   }
 
 
   /* ════════════════════════════════════════════════════════════════
-     HELPER – Delay bis zum naechsten Frame-Wechsel
-     ──────────────────────────────────────────────────────────────
-     Logik:
-     1. Wenn delays-Array sauber definiert: nimm den Wert fuer den
-        AKTUELL angezeigten Frame ("wie lange bleibt Frame X sichtbar").
-     2. Sonst Fallback auf fps (gleichmaessiges Tempo).
+     HELPER – Delay bis zum naechsten Frame
   ══════════════════════════════════════════════════════════════════ */
   function naechsterDelay() {
     var seq = SEQUENZEN[aktuelleSeq];
@@ -144,7 +171,7 @@ window.DrStrong = (function () {
     if (Array.isArray(seq.delays)) {
       if (seq.delays.length !== seq.frames) {
         console.warn(
-          'DrStrong: delays-Array von "' + aktuelleSeq + '" hat ' +
+          'DrStrong: delays von "' + aktuelleSeq + '" hat ' +
           seq.delays.length + ' Eintraege, sollte ' + seq.frames +
           ' haben. Falle auf fps zurueck.'
         );
@@ -153,24 +180,17 @@ window.DrStrong = (function () {
         if (typeof d === 'number' && d > 0) return d;
       }
     }
-
     return 1000 / (seq.fps || 6);
   }
 
 
-  /* ════════════════════════════════════════════════════════════════
-     HELPER – Naechsten Tick einplanen
-     ──────────────────────────────────────────────────────────────
-     Nutzt setTimeout (nicht setInterval), damit jeder Tick seine
-     eigene Wartezeit bekommen kann.
-  ══════════════════════════════════════════════════════════════════ */
   function planeNaechstenTick() {
     timerId = setTimeout(tick, naechsterDelay());
   }
 
 
   /* ════════════════════════════════════════════════════════════════
-     PRELOAD – alle Frames einer Sequenz vorab im Browser-Cache
+     PRELOAD – alle Frames einer Sequenz vorab in Browser-Cache
   ══════════════════════════════════════════════════════════════════ */
   function preload(seqName) {
     if (preloadedSeq[seqName]) return;
@@ -185,7 +205,7 @@ window.DrStrong = (function () {
 
 
   /* ════════════════════════════════════════════════════════════════
-     TICK – schaltet auf naechsten Frame, plant naechsten Tick
+     TICK – schaltet auf naechsten Frame
   ══════════════════════════════════════════════════════════════════ */
   function tick() {
     var seq = SEQUENZEN[aktuelleSeq];
@@ -216,7 +236,7 @@ window.DrStrong = (function () {
 
 
   /* ════════════════════════════════════════════════════════════════
-     PUBLIC: spiele() – startet eine Sequenz
+     PUBLIC: spiele()
   ══════════════════════════════════════════════════════════════════ */
   function spiele(seqName, opts) {
     if (!$img) {
@@ -228,6 +248,9 @@ window.DrStrong = (function () {
       console.warn('DrStrong: Sequenz "' + seqName + '" nicht definiert');
       return;
     }
+
+    // Wenn die Sequenz eh schon laeuft: nichts tun (verhindert Restart-Flackern)
+    if (aktuelleSeq === seqName && timerId !== null) return;
 
     stoppe();
 
@@ -264,6 +287,10 @@ window.DrStrong = (function () {
 
   /* ════════════════════════════════════════════════════════════════
      PUBLIC: init()
+     ──────────────────────────────────────────────────────────────
+     - Findet das <img>-Element
+     - Startet Idle-Loop
+     - Horcht auf Screen-Wechsel (v3:screenWechsel-Event)
   ══════════════════════════════════════════════════════════════════ */
   function init() {
     $img = document.querySelector('.dr-strong');
@@ -271,6 +298,15 @@ window.DrStrong = (function () {
       console.warn('DrStrong.init: <img class="dr-strong"> nicht gefunden');
       return;
     }
+
+    // Screen-Wechsel-Hook: passende Sequenz starten
+    document.addEventListener('v3:screenWechsel', function (ev) {
+      var screen = ev && ev.detail && ev.detail.screen;
+      var seq = SCREEN_SEQUENZEN[screen] || 'idle';
+      spiele(seq);
+    });
+
+    // Initial: Idle-Loop starten
     spiele('idle');
     console.log('✓ DrStrong bereit (Sequenz: idle)');
   }
