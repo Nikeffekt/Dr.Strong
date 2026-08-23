@@ -57,16 +57,21 @@ window.DrStrong = (function () {
   var SEQUENZEN = {
 
     'idle': {
-      frames: 1,
-      fps: 6,
+      // Nicht-durchgehende Frame-Liste (mit Luecken)
+      // Dateien: DrSTRONG_atmen000.png ... DrSTRONG_atmen120.png (Auswahl)
+      frameList: [
+        0, 15, 17, 20, 21, 22, 23,
+        29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+        40, 41, 42, 43, 44, 45, 46,
+        60, 61, 62, 63, 64, 65, 66, 67, 68, 69,
+        91, 92, 93, 94, 98, 99,
+        100, 106, 107,
+        112, 115, 116, 118, 119, 120
+      ],
+      fps: 24,
       loop: true,
-      // TEST: nutzt frame_009.png (identisch zum ersten Quiz-Frame),
-      // damit die Position zwischen Idle und Quiz gepruefbar ist.
-      // Spaeter mit echten Idle-Frames ersetzen:
-      //   1. frames auf die echte Anzahl setzen
-      //   2. pfadOverride-Zeile loeschen
-      //   3. OPTIONAL delays-Array ergaenzen
-      pfadOverride: 'assets/images/drstrong/quiz/frame_009.png'
+      filePrefix: 'DrSTRONG_atmen',
+      padding: 3
     },
 
     'quiz_intro': {
@@ -133,11 +138,22 @@ window.DrStrong = (function () {
 
 
   /* ════════════════════════════════════════════════════════════════
+     HELPER – wie viele Frames hat eine Sequenz?
+     Nutzt frameList.length falls gesetzt, sonst seq.frames.
+  ══════════════════════════════════════════════════════════════════ */
+  function anzahlFrames(seq) {
+    if (Array.isArray(seq.frameList)) return seq.frameList.length;
+    return seq.frames || 0;
+  }
+
+
+  /* ════════════════════════════════════════════════════════════════
      HELPER – Frame-Pfad bestimmen
      ──────────────────────────────────────────────────────────────
-     Erlaubt Custom-Prefix, Custom-Padding, Custom-Start-Nummer.
-     Ordner-Name kommt entweder aus seq.ordner (falls gesetzt)
-     oder faellt auf den Sequenz-Namen zurueck.
+     Zwei Modi:
+     - frameList gesetzt: Datei-Nummer kommt aus dem Array
+       (z.B. [0, 15, 17, 20, ...] fuer nicht-durchgehende Frames)
+     - sonst: Standard-Zaehlung mit startFrame + Offset
   ══════════════════════════════════════════════════════════════════ */
   function framePfad(seqName, frameNr) {
     var seq = SEQUENZEN[seqName];
@@ -145,13 +161,19 @@ window.DrStrong = (function () {
 
     if (seq.pfadOverride) return seq.pfadOverride;
 
-    var ordner  = seq.ordner || seqName;   // z.B. beide quiz-Sequenzen -> Ordner "quiz"
+    var ordner  = seq.ordner || seqName;
     var prefix  = seq.filePrefix || '';
     var padding = seq.padding    || 2;
-    var offset  = (seq.startFrame || 1) - 1;
 
-    // Tatsaechliche Datei-Nummer = interner Frame + Offset
-    var dateiNr = frameNr + offset;
+    // Tatsaechliche Datei-Nummer bestimmen
+    var dateiNr;
+    if (Array.isArray(seq.frameList)) {
+      // frameNr ist 1-basiert -> Array 0-basiert
+      dateiNr = seq.frameList[frameNr - 1];
+    } else {
+      var offset = (seq.startFrame || 1) - 1;
+      dateiNr = frameNr + offset;
+    }
 
     // Padding via String
     var nr = String(dateiNr);
@@ -168,11 +190,12 @@ window.DrStrong = (function () {
     var seq = SEQUENZEN[aktuelleSeq];
     if (!seq) return 1000;
 
+    var n = anzahlFrames(seq);
     if (Array.isArray(seq.delays)) {
-      if (seq.delays.length !== seq.frames) {
+      if (seq.delays.length !== n) {
         console.warn(
           'DrStrong: delays von "' + aktuelleSeq + '" hat ' +
-          seq.delays.length + ' Eintraege, sollte ' + seq.frames +
+          seq.delays.length + ' Eintraege, sollte ' + n +
           ' haben. Falle auf fps zurueck.'
         );
       } else {
@@ -196,7 +219,8 @@ window.DrStrong = (function () {
     if (preloadedSeq[seqName]) return;
     var seq = SEQUENZEN[seqName];
     if (!seq) return;
-    for (var i = 1; i <= seq.frames; i++) {
+    var n = anzahlFrames(seq);
+    for (var i = 1; i <= n; i++) {
       var tmp = new Image();
       tmp.src = framePfad(seqName, i);
     }
@@ -213,7 +237,7 @@ window.DrStrong = (function () {
 
     aktuellerFrame++;
 
-    if (aktuellerFrame > seq.frames) {
+    if (aktuellerFrame > anzahlFrames(seq)) {
       if (seq.loop) {
         aktuellerFrame = 1;
       } else {
@@ -261,7 +285,7 @@ window.DrStrong = (function () {
 
     $img.src = framePfad(seqName, 1);
 
-    if (seq.frames <= 1) {
+    if (anzahlFrames(seq) <= 1) {
       if (endeCallback) {
         var cb = endeCallback;
         endeCallback = null;
